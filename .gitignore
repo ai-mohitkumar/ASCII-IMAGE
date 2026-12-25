@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# User-generated runtime outputs & temp files
+outputs/
+samples/_*.png
+samples/_*.mp4
+samples/_*.txt
+*.tmp
+*.raw.mp4
+
+# Editors & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets / local env
+.env
+.env.*
+.streamlit/secrets.toml
