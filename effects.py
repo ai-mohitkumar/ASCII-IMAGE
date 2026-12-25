@@ -84,10 +84,8 @@ def build_background_canvas(bg_style: str, height: int, width: int) -> np.ndarra
     elif key_name == "pure_white":
         bg_rgb = np.ones((height, width, 3), dtype=np.float32)
     elif key_name == "reel_black":
-        # Rich matte dark screen matching the reference reel (warm deep black #050505–#121211)
-        r2 = (xx * xx) * 0.85 + (yy * yy) * 0.80
-        g = np.clip(0.055 - 0.038 * r2, 0.015, 0.065)
-        bg_rgb = np.stack([g * 1.00, g * 0.99, g * 0.96], axis=2).astype(np.float32)
+        # True crisp pitch black so bright ASCII characters pop sharply with zero fade
+        bg_rgb = np.zeros((height, width, 3), dtype=np.float32)
     elif key_name == "graphite":
         # Smooth matte dark grey center to rich black border
         r2 = (xx * xx) * 0.90 + (yy * yy) * 0.85
@@ -124,12 +122,12 @@ class EffectsConfig:
     theme: str = "Reel Silver B&W (Reference)"
     background_style: str = "Deep Reel Black (#060606)"
     crt_mode: bool = True
-    scanlines: float = 0.34  # Crisp horizontal CRT scanlines matching the reference reel
-    rgb_glow: float = 0.20  # Soft warm silver screen bloom
-    digital_noise: float = 0.025  # 0.0 - 0.5
-    flicker: float = 0.02  # 0.0 - 0.4
+    scanlines: float = 0.08  # Ultra-light so ASCII characters stay crisp and never fade
+    rgb_glow: float = 0.08  # Minimal edge sheen without blurring/washing characters
+    digital_noise: float = 0.0  # Clean zero-haze default
+    flicker: float = 0.015  # 0.0 - 0.4
     letterbox: bool = False
-    vignette: float = 0.26  # 0.0 - 1.0
+    vignette: float = 0.06  # 0.0 - 1.0
     chromatic_aberration: float = 0.0  # pixels
 
 

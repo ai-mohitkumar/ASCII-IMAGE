@@ -129,8 +129,8 @@ class GlyphAtlas:
             draw.text((tx, ty), ch, fill=255, font=font)
             img_ds = img.resize((self.cell_w, self.cell_h), Image.LANCZOS)
             arr = np.asarray(img_ds, dtype=np.float32) / 255.0
-            # Crisp gamma boost keeps delicate facial glyphs razor-sharp on pure black
-            atlas[i] = np.clip(np.power(arr, 0.80) * 1.12, 0.0, 1.0)
+            # Bold, razor-sharp stroke curve — zero faded/washed-out characters
+            atlas[i] = np.clip(np.power(arr, 0.68) * 1.24, 0.0, 1.0)
 
         return atlas
 
@@ -207,38 +207,39 @@ class AsciiRenderer:
         max_idx = len(ascii_frame.palette_chars) - 1
         idx = np.clip(anim_res.char_indices, 0, max_idx)
 
-        # Build alpha mask + glyph color directly at 4D block resolution (zero-repeat!)
+        # Build high-contrast, non-faded glyph alpha directly at 4D block resolution
         bri = np.clip(anim_res.brightness, 0.0, 1.0)
         is_reel_bw = theme == "Reel Silver B&W (Reference)"
         core_rgb, _ = COLOR_THEMES.get(theme, COLOR_THEMES["Reel Silver B&W (Reference)"])
-        # Auto-ensure legibility if user picks white glyphs on light paper background
-        if light_bg and float(np.mean(core_rgb)) > 180.0:
-            core_rgb = (18, 20, 24)
+        # Guarantee maximum crisp contrast on light/white vs dark/black backgrounds
+        if light_bg and float(np.mean(core_rgb)) > 120.0:
+            core_rgb = (0, 0, 0)
+        elif light_bg:
+            core_rgb = (0, 0, 0)
+        elif is_reel_bw:
+            core_rgb = (252, 252, 250)
         core = np.array(core_rgb, dtype=np.float32) / 255.0
 
         glyph_4d = atlas.bitmaps[idx]  # (rows, cols, cell_h, cell_w)
 
         if is_reel_bw:
-            # Proper crisp ASCII format in the warm silver-white / ash-grey / velvet-black
-            # reference palette: EVERY character stays sharp and clearly readable, with just
-            # a whisper of tonal backing so highlights glow smoothly like a B&W reel screen
-            # while dark hair, eyebrows, lashes & pupils remain deep matte black.
-            fg_mask = (bri > 0.015).astype(np.float32)
-            toned = np.clip((bri - 0.08) / 0.86, 0.0, 1.0)
-            toned = np.power(toned, 0.90)
-            # Subtle tonal depth (0.14 max) keeps letters unmistakable instead of solid blocks
-            base_plane = (toned * 0.14 * fg_mask).astype(np.float32)
-            # Crisp full-contrast ASCII glyphs carry the entire portrait & shading
-            stroke_strength = (0.28 + 0.72 * toned) * fg_mask
-            alpha_4d = np.clip(
-                base_plane[:, :, None, None] + glyph_4d * stroke_strength[:, :, None, None],
-                0.0,
-                1.0,
-            )
-            alpha_4d *= np.clip((bri - 0.015) / 0.08, 0.0, 1.0)[:, :, None, None]
+            # High-clarity crisp ASCII on pure black — strong bright characters with zero fade!
+            fg_mask = (bri > 0.02).astype(np.float32)
+            toned = np.clip((bri - 0.04) / 0.88, 0.0, 1.0)
+            toned = np.power(toned, 0.72)  # lifts midtones so faces read vivid, never faded
+            stroke_strength = (0.48 + 0.52 * toned) * fg_mask
+            alpha_4d = np.clip(glyph_4d * stroke_strength[:, :, None, None], 0.0, 1.0)
+        elif light_bg:
+            # Deep solid black ink on pure white paper — zero washed-out grey fade!
+            fg_mask = (bri > 0.02).astype(np.float32)
+            toned = np.power(np.clip((bri - 0.03) / 0.85, 0.0, 1.0), 0.70)
+            cell_alpha = (0.50 + 0.50 * toned) * fg_mask
+            alpha_4d = np.clip(glyph_4d * cell_alpha[:, :, None, None], 0.0, 1.0)
         else:
-            cell_alpha = ((0.18 + 0.82 * bri) * (bri > 0.008)).astype(np.float32)
-            alpha_4d = glyph_4d * cell_alpha[:, :, None, None]
+            fg_mask = (bri > 0.015).astype(np.float32)
+            toned = np.power(bri, 0.76)
+            cell_alpha = (0.40 + 0.60 * toned) * fg_mask
+            alpha_4d = np.clip(glyph_4d * cell_alpha[:, :, None, None], 0.0, 1.0)
 
         if anim_res.rgb_tint is not None and not light_bg:
             cell_rgb = np.clip(core[None, None, :] * anim_res.rgb_tint, 0.0, 1.0).astype(np.float32)

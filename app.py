@@ -53,21 +53,21 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 # Plain-English curated looks so anyone gets great results immediately
 LOOKS = {
     "Silver Film (Default)": {
-        "note": "Classic silver, grey & black with fine scanlines.",
+        "note": "Razor-sharp white & silver ASCII on pure black.",
         "bg": "Deep Reel Black (#060606)",
         "theme": "Reel Silver B&W (Reference)",
         "palette": "Calibrated Portrait (Smooth)",
         "polarity": "bright_on_dark",
         "cols": 156,
-        "density": 1.08,
-        "edge": 0.28,
-        "contrast": 1.24,
-        "dither": 0.045,
+        "density": 1.16,
+        "edge": 0.32,
+        "contrast": 1.32,
+        "dither": 0.035,
         "dir_edges": True,
-        "scan": 0.26,
-        "glow": 0.16,
-        "noise": 0.015,
-        "crt": True,
+        "scan": 0.06,
+        "glow": 0.06,
+        "noise": 0.0,
+        "crt": False,
         "anim": "Terminal Animation",
     },
     "Grey Studio": {
@@ -559,32 +559,32 @@ def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) 
 def _inject_styles(light_mode: bool = False) -> None:
     if light_mode:
         page_bg = "#FFFFFF"
-        sidebar_bg = "#F4F5F7"
-        surface_bg = "#F4F5F7"
-        text_main = "#111317"
-        text_muted = "#555C68"
-        border_col = "rgba(0,0,0,0.11)"
-        border_dashed = "rgba(0,0,0,0.22)"
-        btn_pri_bg = "#111317"
+        sidebar_bg = "#F7F7F8"
+        surface_bg = "#F5F5F7"
+        text_main = "#000000"
+        text_muted = "#4A4F57"
+        border_col = "rgba(0,0,0,0.14)"
+        border_dashed = "rgba(0,0,0,0.28)"
+        btn_pri_bg = "#000000"
         btn_pri_fg = "#FFFFFF"
-        btn_pri_hover = "#272A33"
+        btn_pri_hover = "#222222"
         btn_sec_bg = "#FFFFFF"
-        btn_sec_fg = "#111317"
+        btn_sec_fg = "#000000"
         input_bg = "#FFFFFF"
     else:
-        page_bg = "#0B0C0F"
-        sidebar_bg = "#101217"
-        surface_bg = "#13151B"
-        text_main = "#F5F5F3"
-        text_muted = "#9BA1AD"
-        border_col = "rgba(255,255,255,0.09)"
-        border_dashed = "rgba(255,255,255,0.19)"
-        btn_pri_bg = "#EFEEE9"
-        btn_pri_fg = "#101216"
-        btn_pri_hover = "#FFFFFF"
-        btn_sec_bg = "#151820"
-        btn_sec_fg = "#F1F2F4"
-        input_bg = "#14161C"
+        page_bg = "#000000"
+        sidebar_bg = "#0A0A0C"
+        surface_bg = "#0E0E11"
+        text_main = "#FFFFFF"
+        text_muted = "#A3A8B2"
+        border_col = "rgba(255,255,255,0.13)"
+        border_dashed = "rgba(255,255,255,0.26)"
+        btn_pri_bg = "#FFFFFF"
+        btn_pri_fg = "#000000"
+        btn_pri_hover = "#E5E5E5"
+        btn_sec_bg = "#101013"
+        btn_sec_fg = "#FFFFFF"
+        input_bg = "#101013"
 
     st.markdown(
         f"""
