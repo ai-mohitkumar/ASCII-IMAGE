@@ -328,31 +328,46 @@ def _reset_outputs() -> None:
         st.session_state[key] = None
 
 
-def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) -> None:
-    """Real-time HTML5 webcam → live ASCII canvas + direct ASCII video recording."""
+def _build_webcam_html(bg_is_white: bool = False, cols: int = 104, standalone: bool = False) -> str:
+    """Build real-time HTML5 webcam → live ASCII canvas + direct ASCII video recorder.
+
+    Works in Chrome, Edge, Firefox, Safari (desktop & mobile) on HTTPS / localhost.
+    Also downloadable as a standalone .html page with zero iframe sandbox restrictions.
+    """
+    page_bg = "#FFFFFF" if bg_is_white else "#0B0C0F"
+    card_bg = "#F4F5F7" if bg_is_white else "#14161C"
+    card_border = "rgba(0,0,0,0.12)" if bg_is_white else "rgba(255,255,255,0.10)"
+    text_main = "#111317" if bg_is_white else "#F1F2F4"
+    text_muted = "#555C68" if bg_is_white else "#939AA6"
+    btn_sec_bg = "#E5E7EB" if bg_is_white else "#232732"
+    btn_sec_fg = "#111317" if bg_is_white else "#F3F4F6"
+    btn_pri_bg = "#111317" if bg_is_white else "#F1F0EB"
+    btn_pri_fg = "#FFFFFF" if bg_is_white else "#111317"
+
     bg_hex = "#FFFFFF" if bg_is_white else "#060606"
     fg_hex = "#111317" if bg_is_white else "#EEECE6"
     invert_flag = "true" if bg_is_white else "false"
     cols_clamped = int(max(64, min(148, cols)))
 
-    html = f"""
-    <div style="background:#14161c;border:1px solid rgba(255,255,255,0.09);border-radius:14px;padding:16px;color:#edf0f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <div style="font-size:13.5px;font-weight:600;color:#f3f4f6;">Live ASCII Video Recorder</div>
-        <span id="statusBadge" style="font-size:12px;color:#9ca3af;">Camera off</span>
+    widget = f"""
+    <div style="background:{card_bg};border:1px solid {card_border};border-radius:14px;padding:16px;color:{text_main};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:860px;margin:0 auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+        <div style="font-size:13.5px;font-weight:600;color:{text_main};">Live ASCII Video Recorder</div>
+        <span id="statusBadge" style="font-size:12px;color:{text_muted};font-weight:500;">Camera off</span>
       </div>
       <video id="liveVid" autoplay muted playsinline style="display:none;"></video>
       <canvas id="workCanvas" style="display:none;"></canvas>
-      <canvas id="asciiCanvas" width="768" height="432" style="width:100%;max-height:245px;background:{bg_hex};border-radius:10px;border:1px solid rgba(255,255,255,0.12);display:block;object-fit:contain;"></canvas>
-      <video id="playVid" controls playsinline style="display:none;width:100%;max-height:245px;background:{bg_hex};border-radius:10px;margin-top:8px;border:1px solid rgba(255,255,255,0.14);"></video>
+      <canvas id="asciiCanvas" width="768" height="432" style="width:100%;max-height:{'440px' if standalone else '245px'};background:{bg_hex};border-radius:10px;border:1px solid {card_border};display:block;object-fit:contain;"></canvas>
+      <video id="playVid" controls playsinline style="display:none;width:100%;max-height:{'440px' if standalone else '245px'};background:{bg_hex};border-radius:10px;margin-top:8px;border:1px solid {card_border};"></video>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;">
-        <button id="btnEnable" style="background:#232732;color:#f3f4f6;border:1px solid rgba(255,255,255,0.14);border-radius:8px;padding:7px 13px;cursor:pointer;font-size:12.5px;font-weight:500;">Turn on camera</button>
-        <button id="btnRec" disabled style="background:#f1f0eb;color:#111317;border:none;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:12.5px;font-weight:600;">Record ASCII video</button>
+        <button id="btnEnable" style="background:{btn_sec_bg};color:{btn_sec_fg};border:1px solid {card_border};border-radius:8px;padding:7px 13px;cursor:pointer;font-size:12.5px;font-weight:500;">Turn on camera</button>
+        <button id="btnFlip" disabled style="background:{btn_sec_bg};color:{btn_sec_fg};border:1px solid {card_border};border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12.5px;font-weight:500;">Flip</button>
+        <button id="btnRec" disabled style="background:{btn_pri_bg};color:{btn_pri_fg};border:none;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:12.5px;font-weight:600;">Record ASCII video</button>
         <button id="btnStop" disabled style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:12.5px;font-weight:600;">Stop</button>
-        <a id="btnSave" style="display:none;background:#f1f0eb;color:#111317;text-decoration:none;border-radius:8px;padding:7px 13px;font-size:12.5px;font-weight:600;">Download ASCII video</a>
+        <a id="btnSave" style="display:none;background:{btn_pri_bg};color:{btn_pri_fg};text-decoration:none;border-radius:8px;padding:7px 13px;font-size:12.5px;font-weight:600;">Download ASCII video</a>
       </div>
-      <div id="helper" style="font-size:12px;color:#939aa6;margin-top:10px;line-height:1.45;">
-        Turns your live webcam directly into ASCII and saves the <b>ASCII video recording</b> when you press Stop.
+      <div id="helper" style="font-size:12px;color:{text_muted};margin-top:10px;line-height:1.45;">
+        Allow camera access when prompted. Supports desktop &amp; mobile front/back cameras.
       </div>
     </div>
     <script>
@@ -369,6 +384,7 @@ def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) 
       const aCtx = asciiC.getContext('2d');
       const playVid = document.getElementById('playVid');
       const btnEnable = document.getElementById('btnEnable');
+      const btnFlip = document.getElementById('btnFlip');
       const btnRec = document.getElementById('btnRec');
       const btnStop = document.getElementById('btnStop');
       const btnSave = document.getElementById('btnSave');
@@ -376,23 +392,30 @@ def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) 
       const helper = document.getElementById('helper');
 
       let stream = null, rec = null, chunks = [], timer = null, secs = 0, rafId = null;
+      let facing = 'user';
 
-      function paintIdle() {{
+      function paintIdle(msg) {{
         aCtx.fillStyle = BG;
         aCtx.fillRect(0, 0, asciiC.width, asciiC.height);
         aCtx.fillStyle = INVERT ? "#555" : "#888";
         aCtx.font = "15px Consolas, monospace";
         aCtx.textAlign = "center";
-        aCtx.fillText("ASCII preview will appear here", asciiC.width / 2, asciiC.height / 2);
+        aCtx.fillText(msg || "ASCII preview will appear here", asciiC.width / 2, asciiC.height / 2);
       }}
       paintIdle();
+
+      function stopStream() {{
+        if (stream) {{
+          stream.getTracks().forEach(t => t.stop());
+          stream = null;
+        }}
+      }}
 
       function drawAsciiFrame() {{
         if (!liveVid.videoWidth || !liveVid.videoHeight) {{
           rafId = requestAnimationFrame(drawAsciiFrame);
           return;
         }}
-        const vw = liveVid.videoWidth, vh = liveVid.videoHeight;
         const charW = asciiC.width / COLS;
         const charH = charW * 1.85;
         const rows = Math.max(16, Math.floor(asciiC.height / charH));
@@ -401,10 +424,11 @@ def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) 
           work.width = COLS;
           work.height = rows;
         }}
-        // Mirror horizontally like a natural selfie camera
         wCtx.save();
-        wCtx.translate(COLS, 0);
-        wCtx.scale(-1, 1);
+        if (facing === 'user') {{
+          wCtx.translate(COLS, 0);
+          wCtx.scale(-1, 1);
+        }}
         wCtx.drawImage(liveVid, 0, 0, COLS, rows);
         wCtx.restore();
 
@@ -423,7 +447,6 @@ def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) 
           for (let c = 0; c < COLS; c++) {{
             const i = rowOff + c * 4;
             let lum = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255.0;
-            // Subtle contrast boost so faces read crisply
             lum = Math.max(0, Math.min(1, (lum - 0.5) * 1.32 + 0.5));
             const idx = Math.round((INVERT ? (1 - lum) : lum) * maxI);
             line += RAMP[idx];
@@ -433,40 +456,55 @@ def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) 
         rafId = requestAnimationFrame(drawAsciiFrame);
       }}
 
-      btnEnable.onclick = async () => {{
-        badge.style.color = '#fbbf24';
+      async function startCamera() {{
+        stopStream();
+        badge.style.color = '#d97706';
         badge.textContent = 'Requesting camera…';
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {{
-          badge.textContent = 'Blocked here';
-          helper.innerHTML = 'Live video is blocked in this embedded window. Use <b>Take a photo</b> on the left or open <b>http://localhost:8501</b> directly in Chrome/Edge.';
+          badge.style.color = '#dc2626';
+          badge.textContent = 'Blocked in frame';
+          paintIdle("Camera blocked in this embedded view");
+          helper.innerHTML = 'This embedded window blocks live video. Use <b>Take a photo</b> on the left, or click <b>Download Standalone Live Camera (.html)</b> below and open it directly in Chrome/Edge/Safari.';
           return;
         }}
         try {{
-          stream = await navigator.mediaDevices.getUserMedia({{ video: {{ width: {{ ideal: 640 }}, height: {{ ideal: 360 }} }}, audio: true }});
+          stream = await navigator.mediaDevices.getUserMedia({{
+            video: {{ facingMode: facing, width: {{ ideal: 640 }}, height: {{ ideal: 360 }} }},
+            audio: false
+          }});
         }} catch (e1) {{
           try {{
             stream = await navigator.mediaDevices.getUserMedia({{ video: true, audio: false }});
           }} catch (e2) {{
-            badge.style.color = '#f87171';
-            badge.textContent = 'Camera unavailable';
-            helper.innerHTML = 'Camera access blocked or missing. Open <b>http://localhost:8501</b> in Chrome/Edge and allow camera permission.';
+            badge.style.color = '#dc2626';
+            badge.textContent = 'Permission denied';
+            paintIdle("Allow camera access to begin");
+            helper.innerHTML = 'Camera access was denied or unavailable (' + (e2.name || 'Error') + '). Allow camera in your browser site settings, or download the <b>Standalone Live Camera (.html)</b> below.';
             return;
           }}
         }}
         liveVid.srcObject = stream;
         try {{ await liveVid.play(); }} catch (_) {{}}
+        // Try attaching microphone optionally without ever blocking video
+        try {{
+          const mic = await navigator.mediaDevices.getUserMedia({{ audio: true }});
+          mic.getAudioTracks().forEach(t => stream.addTrack(t));
+        }} catch (_) {{}}
         if (!rafId) rafId = requestAnimationFrame(drawAsciiFrame);
         btnRec.disabled = false;
-        badge.style.color = '#4ade80';
+        btnFlip.disabled = false;
+        badge.style.color = '#16a34a';
         badge.textContent = 'Live ASCII';
         helper.innerHTML = 'Live! Click <b>Record ASCII video</b> to record directly in ASCII format.';
-      }};
+      }}
+
+      btnEnable.onclick = startCamera;
+      btnFlip.onclick = () => {{ facing = (facing === 'user') ? 'environment' : 'user'; startCamera(); }};
 
       btnRec.onclick = () => {{
         if (!stream) return;
         chunks = []; secs = 0;
         const asciiStream = asciiC.captureStream(24);
-        // Attach microphone audio if available
         stream.getAudioTracks().forEach(t => asciiStream.addTrack(t));
         const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9'
                    : MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '';
@@ -478,9 +516,9 @@ def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) 
           playVid.src = url;
           playVid.style.display = 'block';
           btnSave.href = url;
-          btnSave.download = 'ascii_recording.webm';
+          btnSave.download = 'asciiverse_recording.webm';
           btnSave.style.display = 'inline-block';
-          badge.style.color = '#f1f0eb';
+          badge.style.color = '{text_main}';
           badge.textContent = 'ASCII ready (' + secs + 's)';
           helper.innerHTML = 'Done! Play your <b>ASCII video</b> below or click <b>Download ASCII video</b>.';
           clearInterval(timer);
@@ -490,7 +528,7 @@ def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) 
         btnStop.disabled = false;
         btnSave.style.display = 'none';
         playVid.style.display = 'none';
-        badge.style.color = '#f87171';
+        badge.style.color = '#dc2626';
         badge.textContent = 'Recording ASCII 0s';
         timer = setInterval(() => {{ secs++; badge.textContent = 'Recording ASCII ' + secs + 's'; }}, 1000);
       }};
@@ -502,111 +540,206 @@ def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) 
       }};
     </script>
     """
-    components.html(html, height=540, scrolling=False)
+    if not standalone:
+        return widget
+    return (
+        f"<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        f"<title>AsciiVerse Live Camera</title></head>"
+        f"<body style='margin:0;padding:24px;background:{page_bg};color:{text_main};font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;'>"
+        f"<h2 style='text-align:center;margin:0 0 16px 0;font-weight:700;'>AsciiVerse · Live Camera</h2>"
+        f"{widget}</body></html>"
+    )
 
 
-def _inject_styles() -> None:
+def _render_browser_webcam_recorder(bg_is_white: bool = False, cols: int = 104) -> None:
+    components.html(_build_webcam_html(bg_is_white=bg_is_white, cols=cols, standalone=False), height=555, scrolling=False)
+
+
+def _inject_styles(light_mode: bool = False) -> None:
+    if light_mode:
+        page_bg = "#FFFFFF"
+        sidebar_bg = "#F4F5F7"
+        surface_bg = "#F4F5F7"
+        text_main = "#111317"
+        text_muted = "#555C68"
+        border_col = "rgba(0,0,0,0.11)"
+        border_dashed = "rgba(0,0,0,0.22)"
+        btn_pri_bg = "#111317"
+        btn_pri_fg = "#FFFFFF"
+        btn_pri_hover = "#272A33"
+        btn_sec_bg = "#FFFFFF"
+        btn_sec_fg = "#111317"
+        input_bg = "#FFFFFF"
+    else:
+        page_bg = "#0B0C0F"
+        sidebar_bg = "#101217"
+        surface_bg = "#13151B"
+        text_main = "#F5F5F3"
+        text_muted = "#9BA1AD"
+        border_col = "rgba(255,255,255,0.09)"
+        border_dashed = "rgba(255,255,255,0.19)"
+        btn_pri_bg = "#EFEEE9"
+        btn_pri_fg = "#101216"
+        btn_pri_hover = "#FFFFFF"
+        btn_sec_bg = "#151820"
+        btn_sec_fg = "#F1F2F4"
+        input_bg = "#14161C"
+
     st.markdown(
-        """
+        f"""
         <style>
-        .block-container {
+        /* Full-app Black / White theme override */
+        .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
+            background-color: {page_bg} !important;
+            color: {text_main} !important;
+        }}
+        [data-testid="stHeader"] {{
+            background-color: {page_bg} !important;
+        }}
+        [data-testid="stToolbar"] {{
+            color: {text_muted} !important;
+        }}
+        [data-testid="stSidebar"], [data-testid="stSidebar"] > div:first-child {{
+            background-color: {sidebar_bg} !important;
+            border-right: 1px solid {border_col} !important;
+            color: {text_main} !important;
+        }}
+        .stApp p, .stApp label, .stApp span, .stApp li,
+        .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+        [data-testid="stSidebar"] p, [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] span, [data-testid="stSidebar"] h1,
+        [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {{
+            color: {text_main};
+        }}
+        .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] * {{
+            color: {text_muted} !important;
+        }}
+        /* Select / Input / Expander surfaces */
+        .stApp [data-baseweb="select"] > div,
+        .stApp [data-baseweb="input"] > div,
+        .stApp [data-testid="stExpander"] details {{
+            background-color: {input_bg} !important;
+            border-color: {border_col} !important;
+            color: {text_main} !important;
+            border-radius: 10px;
+        }}
+        .stApp [data-baseweb="tab-list"] button {{
+            color: {text_muted} !important;
+            font-weight: 500;
+        }}
+        .stApp [data-baseweb="tab-list"] button[aria-selected="true"] {{
+            color: {text_main} !important;
+            font-weight: 600;
+            border-bottom-color: {text_main} !important;
+        }}
+        .block-container {{
             padding-top: 1.5rem;
             padding-bottom: 2.5rem;
             max-width: 1280px;
-        }
-        [data-testid="stSidebar"] {
-            background: #101217;
-            border-right: 1px solid rgba(255,255,255,0.06);
-        }
-        /* Clean, calm header */
-        .ams-top {
+        }}
+        .ams-top {{
             display: flex;
             align-items: center;
             gap: 0.85rem;
             margin-bottom: 1.15rem;
-        }
-        .ams-name {
-            font-size: 1.45rem;
+        }}
+        .ams-name {{
+            font-size: 1.50rem;
             font-weight: 700;
             letter-spacing: -0.02em;
-            color: #f5f5f3;
+            color: {text_main};
             line-height: 1.15;
-        }
-        .ams-desc {
+        }}
+        .ams-desc {{
             font-size: 0.94rem;
-            color: #9ba1ad;
+            color: {text_muted};
             margin-top: 0.14rem;
-        }
-        /* Subtle section titles */
-        .ams-section {
+        }}
+        .ams-section {{
             font-size: 0.95rem;
             font-weight: 600;
-            color: #ecebe7;
+            color: {text_main};
             margin: 0.65rem 0 0.45rem 0;
-        }
-        .ams-meta {
+        }}
+        .ams-meta {{
             font-size: 0.83rem;
-            color: #959ba7;
+            color: {text_muted};
             margin: 0.35rem 0 0.85rem 0;
-        }
-        .ams-card {
-            background: #13151b;
-            border: 1px solid rgba(255,255,255,0.07);
+        }}
+        .ams-meta b {{
+            color: {text_main};
+        }}
+        .ams-card {{
+            background: {surface_bg};
+            border: 1px solid {border_col};
             border-radius: 12px;
             padding: 1rem 1.1rem;
             height: 100%;
-        }
-        .ams-card-title {
+        }}
+        .ams-card-title {{
             font-size: 0.93rem;
             font-weight: 600;
-            color: #f2f1ed;
+            color: {text_main};
             margin-bottom: 0.25rem;
-        }
-        .ams-card-text {
+        }}
+        .ams-card-text {{
             font-size: 0.84rem;
-            color: #989fab;
+            color: {text_muted};
             line-height: 1.5;
-        }
-        /* Soft refined buttons & media frames */
-        div.stButton > button[kind="primary"] {
-            background: #efeee9;
-            color: #101216;
-            border: none;
-            font-weight: 600;
+        }}
+        /* Primary & Secondary Buttons */
+        div.stButton > button[kind="primary"],
+        div.stDownloadButton > button[kind="primary"] {{
+            background: {btn_pri_bg} !important;
+            color: {btn_pri_fg} !important;
+            border: none !important;
+            font-weight: 600 !important;
+            border-radius: 9px !important;
+        }}
+        div.stButton > button[kind="primary"] *,
+        div.stDownloadButton > button[kind="primary"] * {{
+            color: {btn_pri_fg} !important;
+        }}
+        div.stButton > button[kind="primary"]:hover,
+        div.stDownloadButton > button[kind="primary"]:hover {{
+            background: {btn_pri_hover} !important;
+        }}
+        div.stButton > button,
+        div.stDownloadButton > button {{
+            background: {btn_sec_bg};
+            color: {btn_sec_fg};
             border-radius: 9px;
-            padding-top: 0.52rem;
-            padding-bottom: 0.52rem;
-        }
-        div.stButton > button[kind="primary"]:hover {
-            background: #ffffff;
-            color: #090a0d;
-        }
-        div.stButton > button {
-            border-radius: 9px;
-            border: 1px solid rgba(255,255,255,0.13);
+            border: 1px solid {border_col};
             font-weight: 500;
-        }
-        div[data-testid="stFileUploader"] section {
-            background: #13151b;
-            border: 1px dashed rgba(255,255,255,0.18);
+        }}
+        div[data-testid="stFileUploader"] section {{
+            background: {surface_bg} !important;
+            border: 1px dashed {border_dashed} !important;
             border-radius: 12px;
             padding: 0.85rem 1rem;
-        }
-        div[data-testid="stImage"] img {
+        }}
+        div[data-testid="stFileUploader"] section * {{
+            color: {text_main} !important;
+        }}
+        div[data-testid="stImage"] img {{
             border-radius: 10px;
-            border: 1px solid rgba(255,255,255,0.08);
-        }
-        .ams-footer {
+            border: 1px solid {border_col};
+        }}
+        .stApp hr {{
+            border-color: {border_col} !important;
+        }}
+        .ams-footer {{
             margin-top: 2.2rem;
             padding-top: 0.95rem;
-            border-top: 1px solid rgba(255,255,255,0.07);
+            border-top: 1px solid {border_col};
             font-size: 0.80rem;
-            color: #7b8290;
+            color: {text_muted};
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
             gap: 0.5rem;
-        }
+        }}
         </style>
         """,
         unsafe_allow_html=True,
@@ -620,9 +753,25 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state="expanded",
     )
-    _inject_styles()
 
     backends = _check_backends()
+
+    # Apply the FULL UI + ASCII Black/White theme before drawing the header
+    if "ui_bg_mode" not in st.session_state:
+        st.session_state["ui_bg_mode"] = "Black"
+
+    with st.sidebar:
+        st.markdown("### Customize")
+        bg_bw_choice = st.radio(
+            "Background color (App & ASCII)",
+            ["Black", "White"],
+            key="ui_bg_mode",
+            horizontal=True,
+            help="Switches both the entire app layout AND the ASCII background between Black and White.",
+        )
+
+    is_light_ui = bg_bw_choice == "White"
+    _inject_styles(light_mode=is_light_ui)
 
     # Clean, human header
     st.markdown(
@@ -653,24 +802,19 @@ def main() -> None:
     # Simple, Natural Sidebar
     # =========================
     with st.sidebar:
-        st.markdown("### Customize")
-
         look_name = st.selectbox("Look", list(LOOKS.keys()), index=0)
         look = LOOKS[look_name]
         st.caption(look["note"])
 
-        bg_bw_choice = st.radio(
-            "Background color",
-            ["Black", "White"],
-            index=1 if look_name == "Black Ink on Paper" else 0,
-            horizontal=True,
-            help="Instantly switch between a Black background (bright letters) and a White background (dark black letters).",
+        default_bg_key = "Pure White (#FFFFFF)" if is_light_ui else (
+            "Deep Reel Black (#060606)" if look["bg"] in ("Soft Light Grey & White", "Pure White (#FFFFFF)") else look["bg"]
         )
-        default_bg_key = "Pure White (#FFFFFF)" if bg_bw_choice == "White" else look["bg"]
-        default_theme_key = "Charcoal Ink (Black on Light)" if bg_bw_choice == "White" else look["theme"]
-        default_pol_key = "dark_ink" if bg_bw_choice == "White" else look["polarity"]
-        if bg_bw_choice == "White" and default_bg_key == "Classic Pure Black":
-            default_bg_key = "Pure White (#FFFFFF)"
+        default_theme_key = "Charcoal Ink (Black on Light)" if is_light_ui else (
+            "Reel Silver B&W (Reference)" if look["theme"] == "Charcoal Ink (Black on Light)" else look["theme"]
+        )
+        default_pol_key = "dark_ink" if is_light_ui else (
+            "bright_on_dark" if look["polarity"] == "dark_ink" else look["polarity"]
+        )
 
         proc_mode_label = st.radio(
             "What's in your shot?",
@@ -1294,7 +1438,15 @@ def main() -> None:
                     )
 
         with wc2:
-            _render_browser_webcam_recorder(bg_is_white=(bg_bw_choice == "White"), cols=min(120, cols))
+            _render_browser_webcam_recorder(bg_is_white=is_light_ui, cols=min(120, cols))
+            st.download_button(
+                "Download Standalone Live Camera (.html)",
+                data=_build_webcam_html(bg_is_white=is_light_ui, cols=min(120, cols), standalone=True).encode("utf-8"),
+                file_name="asciiverse_live_camera.html",
+                mime="text/html",
+                use_container_width=True,
+                help="Opens directly in Chrome, Edge, or Safari with zero iframe restrictions — records live ASCII video on any device!",
+            )
 
     with tab_examples:
         g1, g2, g3 = st.columns(3)
